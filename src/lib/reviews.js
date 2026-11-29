@@ -20,9 +20,14 @@ export async function getReviews() {
 
     return reviews;
   } catch (error) {
-    // Prerendering aborts uncached fetches once the shell is complete —
-    // let React handle that instead of falling back to no reviews.
-    if (error?.digest === "HANGING_PROMISE_REJECTION") throw error;
+    // Don't swallow render-time bailouts — let Next.js mark the route
+    // dynamic (or React abort prerendering) instead of falling back to
+    // no reviews.
+    if (
+      error?.digest === "HANGING_PROMISE_REJECTION" ||
+      error?.digest === "DYNAMIC_SERVER_USAGE"
+    )
+      throw error;
 
     console.error("Reviews fetching error:", error);
     return [];

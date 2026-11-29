@@ -27,9 +27,14 @@ export async function getDestinations() {
 
     return Array.isArray(destinations) ? destinations : [];
   } catch (error) {
-    // Prerendering aborts uncached fetches once the shell is complete —
-    // let React handle that instead of falling back to empty data.
-    if (error?.digest === "HANGING_PROMISE_REJECTION") throw error;
+    // Don't swallow render-time bailouts — let Next.js mark the route
+    // dynamic (or React abort prerendering) instead of falling back to
+    // empty data.
+    if (
+      error?.digest === "HANGING_PROMISE_REJECTION" ||
+      error?.digest === "DYNAMIC_SERVER_USAGE"
+    )
+      throw error;
 
     console.error("Destination fetching error:", error);
     return [];
@@ -55,9 +60,14 @@ export async function getDestinationBySlug(slug) {
     // Supports either the destination object or a wrapped response.
     return result?.destination ?? result?.data ?? result;
   } catch (error) {
-    // Prerendering aborts uncached fetches once the shell is complete —
-    // let React handle that instead of falling back to a null destination.
-    if (error?.digest === "HANGING_PROMISE_REJECTION") throw error;
+    // Don't swallow render-time bailouts — let Next.js mark the route
+    // dynamic (or React abort prerendering) instead of falling back to
+    // a null destination.
+    if (
+      error?.digest === "HANGING_PROMISE_REJECTION" ||
+      error?.digest === "DYNAMIC_SERVER_USAGE"
+    )
+      throw error;
 
     console.error(`Destination "${slug}" fetching error:`, error);
     return null;
@@ -80,6 +90,48 @@ export async function createDestination(formData) {
   if (!response.ok || result?.success === false) {
     throw new Error(
       result?.message || `Failed to create destination: ${response.status}`,
+    );
+  }
+
+  return result;
+}
+
+// ======== update a destination package ======
+export async function updateDestination(id, formData) {
+  const response = await fetch(`${API_URL}/${id}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify(formData),
+  });
+
+  const result = await response.json().catch(() => null);
+
+  if (!response.ok || result?.success === false) {
+    throw new Error(
+      result?.message || `Failed to update destination: ${response.status}`,
+    );
+  }
+
+  return result;
+}
+
+// ======== delete a destination package ======
+export async function deleteDestination(id) {
+  const response = await fetch(`${API_URL}/${id}`, {
+    method: "DELETE",
+    headers: {
+      Accept: "application/json",
+    },
+  });
+
+  const result = await response.json().catch(() => null);
+
+  if (!response.ok || result?.success === false) {
+    throw new Error(
+      result?.message || `Failed to delete destination: ${response.status}`,
     );
   }
 

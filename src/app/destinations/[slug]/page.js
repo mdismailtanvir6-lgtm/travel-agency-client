@@ -44,7 +44,7 @@ export default async function DestinationDetailPage({ params }) {
   return (
     <div className="bg-background">
       <div className="mx-auto w-full max-w-7xl px-5 py-8 md:px-8 md:py-10">
-        <DestinationDetailHeader />
+        <DestinationDetailHeader destination={destination} />
 
         <DestinationDetailHero
           image={image}
