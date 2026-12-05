@@ -94,15 +94,19 @@ export function DestinationsExplorer() {
         setLoading(true);
         setError(null);
 
-        await getDestinations((destination) => {
+        await getDestinations(async (destination) => {
           if (controller.signal.aborted) return;
 
+          // Add one destination at a time
           setDestinations((prev) => [...prev, destination]);
+
+          // Small delay between cards
+          await new Promise((resolve) => setTimeout(resolve, 300));
         }, controller.signal);
       } catch (error) {
         if (error.name !== "AbortError") {
-          console.error("Destination loading error:", error);
-          setError("Failed to load destinations. Please try again.");
+          console.error(error);
+          setError("Failed to load destinations.");
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -113,9 +117,7 @@ export function DestinationsExplorer() {
 
     loadDestinations();
 
-    return () => {
-      controller.abort();
-    };
+    return () => controller.abort();
   }, []);
 
   // ======== Categories ========

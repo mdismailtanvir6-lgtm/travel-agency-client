@@ -3,10 +3,11 @@ const PROD_URL = "https://travel-agency-server-iota.vercel.app/destinations";
 const API_URL = process.env.NODE_ENV === "production" ? PROD_URL : LOCAL_URL;
 
 // ======== stream all destinations ========
-export async function getDestinations(onDestination) {
+export async function getDestinations(onDestination, signal) {
   try {
     const response = await fetch(`${API_URL}/stream`, {
       cache: "no-store",
+      signal,
       headers: {
         Accept: "application/x-ndjson",
       },
@@ -47,7 +48,7 @@ export async function getDestinations(onDestination) {
         destinations.push(destination);
 
         // Send each destination immediately
-        onDestination?.(destination);
+        await onDestination?.(destination);
       }
     }
 
