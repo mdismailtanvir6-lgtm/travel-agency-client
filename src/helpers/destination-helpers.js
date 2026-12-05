@@ -55,5 +55,5 @@ export function getDestinationRating(destination = {}) {
 }
 
 export function getDestinationHref(destination = {}) {
-  return `/destinations/${destination.slug || destination._id || destination.id || ""}`;
+  return `/destinations/${destination._id || destination.slug || destination.id || ""}`;
 }
