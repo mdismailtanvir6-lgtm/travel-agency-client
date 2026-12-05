@@ -1,12 +1,14 @@
-const API_URL = "https://travel-agency-server-iota.vercel.app/destinations";
+const LOCAL_URL = "http://localhost:5000/destinations";
+const PROD_URL = "https://travel-agency-server-iota.vercel.app/destinations";
+const API_URL = process.env.NODE_ENV === "production" ? PROD_URL : LOCAL_URL;
 
-// Uncached on purpose: every render reads the freshest destination data.
-export async function getDestinations() {
+// ======== stream all destinations ========
+export async function getDestinations(onDestination) {
   try {
-    const response = await fetch(API_URL, {
+    const response = await fetch(`${API_URL}/stream`, {
       cache: "no-store",
       headers: {
-        Accept: "application/json",
+        Accept: "application/x-ndjson",
       },
     });
 
@@ -14,34 +16,67 @@ export async function getDestinations() {
       throw new Error(`Failed to fetch destinations: ${response.status}`);
     }
 
-    const result = await response.json();
+    if (!response.body) {
+      throw new Error("Streaming is not supported.");
+    }
 
-    // Supports different API response structures.
-    const destinations = Array.isArray(result)
-      ? result
-      : (result.destinations ??
-        result.data?.destinations ??
-        result.data ??
-        result.results ??
-        []);
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
 
-    return Array.isArray(destinations) ? destinations : [];
+    let buffer = [];
+    const destinations = [];
+
+    while (true) {
+      const { done, value } = await reader.read();
+
+      if (done) break;
+
+      const chunk = decoder.decode(value, {
+        stream: true,
+      });
+
+      const lines = (buffer.join("") + chunk).split("\n");
+
+      buffer = [lines.pop() || ""];
+
+      for (const line of lines) {
+        if (!line.trim()) continue;
+
+        const destination = JSON.parse(line);
+
+        destinations.push(destination);
+
+        // Send each destination immediately
+        onDestination?.(destination);
+      }
+    }
+
+    // Process remaining buffered data
+    const remaining = buffer.join("").trim();
+
+    if (remaining) {
+      const destination = JSON.parse(remaining);
+
+      destinations.push(destination);
+      onDestination?.(destination);
+    }
+
+    return destinations;
   } catch (error) {
-    // Don't swallow render-time bailouts — let Next.js mark the route
-    // dynamic (or React abort prerendering) instead of falling back to
-    // empty data.
     if (
       error?.digest === "HANGING_PROMISE_REJECTION" ||
       error?.digest === "DYNAMIC_SERVER_USAGE"
-    )
+    ) {
       throw error;
+    }
 
-    console.error("Destination fetching error:", error);
+    console.error("Destination streaming error:", error);
+
     return [];
   }
 }
 
-// Uncached on purpose: every render reads the freshest destination data.
+// ======== get destination by slug ========
 export async function getDestinationBySlug(slug) {
   try {
     const response = await fetch(`${API_URL}/${slug}`, {
@@ -57,24 +92,22 @@ export async function getDestinationBySlug(slug) {
 
     const result = await response.json();
 
-    // Supports either the destination object or a wrapped response.
     return result?.destination ?? result?.data ?? result;
   } catch (error) {
-    // Don't swallow render-time bailouts — let Next.js mark the route
-    // dynamic (or React abort prerendering) instead of falling back to
-    // a null destination.
     if (
       error?.digest === "HANGING_PROMISE_REJECTION" ||
       error?.digest === "DYNAMIC_SERVER_USAGE"
-    )
+    ) {
       throw error;
+    }
 
     console.error(`Destination "${slug}" fetching error:`, error);
+
     return null;
   }
 }
 
-// ======== create a destination package ======
+// ======== create a destination package ========
 export async function createDestination(formData) {
   const response = await fetch(API_URL, {
     method: "POST",
@@ -96,7 +129,7 @@ export async function createDestination(formData) {
   return result;
 }
 
-// ======== update a destination package ======
+// ======== update a destination package ========
 export async function updateDestination(id, formData) {
   const response = await fetch(`${API_URL}/${id}`, {
     method: "PATCH",
@@ -118,7 +151,7 @@ export async function updateDestination(id, formData) {
   return result;
 }
 
-// ======== delete a destination package ======
+// ======== delete a destination package ========
 export async function deleteDestination(id) {
   const response = await fetch(`${API_URL}/${id}`, {
     method: "DELETE",
